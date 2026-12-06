@@ -1,9 +1,10 @@
 
+
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>寶貝2歲生日快樂</title>
 
 <style>
@@ -14,7 +15,7 @@
 body {
   margin: 0;
   background: #000;
-  color: #fff;
+  color: white;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
   overflow: hidden;
   text-align: center;
@@ -33,8 +34,8 @@ canvas {
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   padding: 20px;
   z-index: 2;
 }
@@ -64,13 +65,18 @@ button {
   cursor: pointer;
 }
 
+.hidden {
+  display: none !important;
+}
+
 #countdown {
-  font-size: clamp(40px, 12vw, 120px);
+  font-size: clamp(35px, 12vw, 130px);
   font-weight: 200;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 12px white,
-               0 0 35px white,
-               0 0 65px #aaa;
+  text-shadow:
+    0 0 12px white,
+    0 0 30px white,
+    0 0 60px #aaa;
 }
 
 #message {
@@ -78,9 +84,10 @@ button {
   font-weight: bold;
   line-height: 1.8;
   letter-spacing: 2px;
-  text-shadow: 0 0 10px white,
-               0 0 25px #ffb6d9,
-               0 0 50px #ff69b4;
+  text-shadow:
+    0 0 10px white,
+    0 0 25px #ffb6d9,
+    0 0 50px #ff69b4;
   animation: appear 3s ease forwards;
 }
 
@@ -88,15 +95,19 @@ button {
   font-size: 0.85em;
 }
 
-.hidden {
-  display: none !important;
+#musicHint {
+  position: absolute;
+  bottom: 35px;
+  font-size: 13px;
+  color: #aaa;
 }
 
 @keyframes appear {
   from {
     opacity: 0;
-    transform: scale(0.7);
+    transform: scale(0.6);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -109,6 +120,17 @@ button {
 
 <canvas id="fireworks"></canvas>
 
+<!-- 英文兒童合唱生日歌 -->
+
+<audio id="birthdayMusic"
+       src="./birthday.mp3"
+       preload="auto"
+       playsinline
+       loop>
+</audio>
+
+<!-- 設定畫面 -->
+
 <div id="setup" class="screen">
 
   <h1>生日倒數計時</h1>
@@ -118,8 +140,7 @@ button {
   <input id="seconds"
          type="number"
          value="10"
-         min="1"
-         placeholder="輸入秒數">
+         min="1">
 
   <button onclick="startSeconds()">
     開始秒數倒數
@@ -136,86 +157,118 @@ button {
 
 </div>
 
+<!-- 倒數畫面 -->
+
 <div id="timer" class="screen hidden">
   <div id="countdown"></div>
 </div>
 
-<div id="celebration" class="screen hidden">
+<!-- 生日慶祝畫面 -->
+
+<div id="celebration"
+     class="screen hidden"
+     onclick="retryMusic()">
+
   <div id="message">
     寶貝2歲生日快樂<br>
     <span>要永遠開心 ❤️</span>
   </div>
+
+  <div id="musicHint" class="hidden">
+    輕觸畫面播放生日歌
+  </div>
+
 </div>
 
 <script>
 
-let audioContext;
+const music =
+  document.getElementById("birthdayMusic");
+
 let targetTime;
 let timerInterval;
 let celebrating = false;
 
-// 啟用 iPhone 音訊
+// 啟用 iPhone 音樂播放
 
-function unlockAudio() {
-  try {
-    if (!audioContext) {
-      audioContext = new (
-        window.AudioContext ||
-        window.webkitAudioContext
-      )();
+function unlockMusic() {
+
+  music.volume = 0;
+
+  music.play().then(() => {
+
+    if (!celebrating) {
+      music.pause();
+      music.currentTime = 0;
     }
 
-    audioContext.resume().catch(() => {});
-  } catch (e) {
-    console.log("音訊無法啟用");
-  }
+    music.volume = 1;
+
+  }).catch(() => {
+    music.volume = 1;
+  });
+
 }
 
 // 自訂秒數倒數
 
 function startSeconds() {
+
   const seconds = Number(
     document.getElementById("seconds").value
   );
 
-  if (!Number.isFinite(seconds) || seconds <= 0) {
+  if (!Number.isFinite(seconds) ||
+      seconds <= 0) {
+
     alert("請輸入正確的倒數秒數");
     return;
+
   }
 
-  unlockAudio();
+  unlockMusic();
 
-  targetTime = Date.now() + seconds * 1000;
+  targetTime =
+    Date.now() + seconds * 1000;
 
   startCountdown();
+
 }
 
 // 指定生日時間
 
 function startBirthday() {
+
   const value =
     document.getElementById("birthday").value;
 
   if (!value) {
+
     alert("請選擇生日日期及時間");
     return;
+
   }
 
   targetTime = new Date(value).getTime();
 
   if (!Number.isFinite(targetTime) ||
       targetTime <= Date.now()) {
+
     alert("請選擇未來的時間");
     return;
+
   }
 
-  unlockAudio();
+  unlockMusic();
+
   startCountdown();
+
 }
 
 // 開始倒數
 
 function startCountdown() {
+
   clearInterval(timerInterval);
 
   document.getElementById("setup")
@@ -224,54 +277,85 @@ function startCountdown() {
   document.getElementById("timer")
     .classList.remove("hidden");
 
-  timerInterval = setInterval(updateTimer, 100);
+  timerInterval =
+    setInterval(updateTimer, 100);
 
   updateTimer();
+
 }
 
+// 更新倒數時間
+
 function updateTimer() {
-  const remaining = targetTime - Date.now();
+
+  const remaining =
+    targetTime - Date.now();
 
   if (remaining <= 0) {
+
     clearInterval(timerInterval);
+
     celebrate();
+
     return;
+
   }
 
-  const total = Math.ceil(remaining / 1000);
+  const total =
+    Math.ceil(remaining / 1000);
 
-  const days = Math.floor(total / 86400);
-  const hours = Math.floor(total % 86400 / 3600);
-  const minutes = Math.floor(total % 3600 / 60);
+  const days =
+    Math.floor(total / 86400);
+
+  const hours =
+    Math.floor(total % 86400 / 3600);
+
+  const minutes =
+    Math.floor(total % 3600 / 60);
+
   const seconds = total % 60;
 
-  const pad = n => String(n).padStart(2, "0");
+  const pad =
+    n => String(n).padStart(2, "0");
 
   let display;
 
   if (days > 0) {
-    display = days + "天 " +
+
+    display =
+      days + "天 " +
       pad(hours) + ":" +
       pad(minutes) + ":" +
       pad(seconds);
+
   } else if (hours > 0) {
-    display = pad(hours) + ":" +
+
+    display =
+      pad(hours) + ":" +
       pad(minutes) + ":" +
       pad(seconds);
+
   } else if (minutes > 0) {
-    display = pad(minutes) + ":" +
+
+    display =
+      pad(minutes) + ":" +
       pad(seconds);
+
   } else {
+
     display = pad(seconds);
+
   }
 
   document.getElementById("countdown")
     .textContent = display;
+
 }
 
-// 生日慶祝畫面
+// 倒數結束
 
 function celebrate() {
+
   if (celebrating) return;
 
   celebrating = true;
@@ -284,129 +368,41 @@ function celebrate() {
 
   startFireworks();
 
-  playBirthdaySong();
+  playMusic();
+
 }
 
-// 溫馨鋼琴音色
+// 播放英文生日快樂歌
 
-function pianoNote(midi, time, duration, volume) {
-  if (!audioContext) return;
+function playMusic() {
 
-  const frequency =
-    440 * Math.pow(2, (midi - 69) / 12);
+  music.volume = 1;
 
-  const harmonics = [1, 2, 3, 4];
-  const levels = [1, 0.25, 0.09, 0.03];
+  music.currentTime = 0;
 
-  harmonics.forEach((harmonic, i) => {
+  music.play().then(() => {
 
-    const oscillator =
-      audioContext.createOscillator();
+    document.getElementById("musicHint")
+      .classList.add("hidden");
 
-    const gain =
-      audioContext.createGain();
+  }).catch(() => {
 
-    oscillator.type = "sine";
-
-    oscillator.frequency.value =
-      frequency * harmonic;
-
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-
-    gain.gain.setValueAtTime(0.0001, time);
-
-    gain.gain.exponentialRampToValueAtTime(
-      volume * levels[i],
-      time + 0.015
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-      volume * levels[i] * 0.2,
-      time + duration * 0.65
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      time + duration + 0.8
-    );
-
-    oscillator.start(time);
-    oscillator.stop(time + duration + 0.9);
+    document.getElementById("musicHint")
+      .classList.remove("hidden");
 
   });
+
 }
 
-// 生日快樂歌旋律
+function retryMusic() {
 
-function playBirthdaySong() {
-  if (!audioContext) return;
+  if (celebrating && music.paused) {
+    playMusic();
+  }
 
-  audioContext.resume().catch(() => {});
-
-  const melody = [
-    [60,0.75],[60,0.25],
-    [62,1],[60,1],[65,1],[64,2],
-
-    [60,0.75],[60,0.25],
-    [62,1],[60,1],[67,1],[65,2],
-
-    [60,0.75],[60,0.25],
-    [72,1],[69,1],[65,1],
-    [64,1],[62,2],
-
-    [70,0.75],[70,0.25],
-    [69,1],[65,1],[67,1],[65,3]
-  ];
-
-  const beat = 0.65;
-
-  let time = audioContext.currentTime + 0.2;
-
-  melody.forEach(([note, length]) => {
-    pianoNote(
-      note,
-      time,
-      length * beat,
-      0.17
-    );
-
-    time += length * beat;
-  });
-
-  // 柔和的鋼琴伴奏
-
-  const chords = [
-    [48,52,55],
-    [43,47,50],
-    [43,47,50],
-    [48,52,55],
-    [48,52,55],
-    [53,57,60],
-    [46,50,53],
-    [48,52,55],
-    [43,47,50],
-    [48,52,55]
-  ];
-
-  let chordTime =
-    audioContext.currentTime + 0.85;
-
-  chords.forEach(chord => {
-    chord.forEach((note, i) => {
-      pianoNote(
-        note,
-        chordTime + i * 0.12,
-        beat * 2.5,
-        0.035
-      );
-    });
-
-    chordTime += beat * 3;
-  });
 }
 
-// 彩色煙火
+// 七彩煙火
 
 const canvas =
   document.getElementById("fireworks");
@@ -417,55 +413,84 @@ let particles = [];
 let rockets = [];
 
 function resize() {
+
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
+
 }
 
 window.addEventListener("resize", resize);
 
 resize();
 
+// 發射煙火
+
 function launchRocket() {
 
-  const x = canvas.width *
-    (0.15 + Math.random() * 0.7);
-
   rockets.push({
-    x: x,
+
+    x: canvas.width *
+       (0.1 + Math.random() * 0.8),
+
     y: canvas.height,
+
     targetY: canvas.height *
-      (0.08 + Math.random() * 0.55),
-    speed: 6 + Math.random() * 5,
+       (0.05 + Math.random() * 0.65),
+
+    speed: 7 + Math.random() * 6,
+
     hue: Math.random() * 360
+
   });
+
 }
+
+// 煙火爆炸
 
 function explode(x, y, hue) {
 
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 140; i++) {
 
-    const angle = Math.random() * Math.PI * 2;
+    const angle =
+      Math.random() * Math.PI * 2;
 
-    const speed = 1 + Math.random() * 6;
+    const speed =
+      1 + Math.random() * 7;
 
     particles.push({
+
       x: x,
       y: y,
+
       vx: Math.cos(angle) * speed,
+
       vy: Math.sin(angle) * speed,
-      hue: hue + Math.random() * 35,
+
+      hue: hue + Math.random() * 40,
+
       alpha: 1,
-      decay: 0.008 + Math.random() * 0.012,
-      size: 1 + Math.random() * 2
+
+      decay:
+        0.008 + Math.random() * 0.012,
+
+      size:
+        1 + Math.random() * 2
+
     });
+
   }
+
 }
+
+// 煙火動畫
 
 function animate() {
 
-  ctx.globalCompositeOperation = "source-over";
+  ctx.globalCompositeOperation =
+    "source-over";
 
-  ctx.fillStyle = "rgba(0,0,0,0.17)";
+  ctx.fillStyle =
+    "rgba(0,0,0,0.16)";
 
   ctx.fillRect(
     0, 0,
@@ -473,9 +498,14 @@ function animate() {
     canvas.height
   );
 
-  ctx.globalCompositeOperation = "lighter";
+  ctx.globalCompositeOperation =
+    "lighter";
 
-  for (let i = rockets.length - 1; i >= 0; i--) {
+  for (
+    let i = rockets.length - 1;
+    i >= 0;
+    i--
+  ) {
 
     const r = rockets[i];
 
@@ -485,16 +515,29 @@ function animate() {
       `hsl(${r.hue},100%,75%)`;
 
     ctx.beginPath();
-    ctx.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+
+    ctx.arc(
+      r.x, r.y,
+      2.5, 0, Math.PI * 2
+    );
+
     ctx.fill();
 
     if (r.y <= r.targetY) {
+
       explode(r.x, r.y, r.hue);
+
       rockets.splice(i, 1);
+
     }
+
   }
 
-  for (let i = particles.length - 1; i >= 0; i--) {
+  for (
+    let i = particles.length - 1;
+    i >= 0;
+    i--
+  ) {
 
     const p = particles[i];
 
@@ -505,11 +548,15 @@ function animate() {
     p.vy *= 0.985;
 
     p.vy += 0.045;
+
     p.alpha -= p.decay;
 
     if (p.alpha <= 0) {
+
       particles.splice(i, 1);
+
       continue;
+
     }
 
     ctx.fillStyle =
@@ -518,47 +565,60 @@ function animate() {
     ctx.beginPath();
 
     ctx.arc(
-      p.x,
-      p.y,
-      p.size,
-      0,
-      Math.PI * 2
+      p.x, p.y,
+      p.size, 0, Math.PI * 2
     );
 
     ctx.fill();
+
   }
 
   requestAnimationFrame(animate);
+
 }
+
+// 持續施放煙火
 
 function startFireworks() {
 
-  for (let i = 0; i < 5; i++) {
-    setTimeout(launchRocket, i * 180);
+  for (let i = 0; i < 6; i++) {
+
+    setTimeout(
+      launchRocket,
+      i * 150
+    );
+
   }
 
   setInterval(() => {
+
     launchRocket();
 
-    if (Math.random() > 0.4) {
+    if (Math.random() > 0.3) {
       launchRocket();
     }
 
-  }, 650);
+  }, 550);
 
   animate();
+
 }
 
-// 預設生日日期為下一個午夜
+// 預設下一個午夜
 
 const tomorrow = new Date();
 
-tomorrow.setDate(tomorrow.getDate() + 1);
+tomorrow.setDate(
+  tomorrow.getDate() + 1
+);
+
 tomorrow.setHours(0, 0, 0, 0);
 
 const localDate = new Date(
+
   tomorrow.getTime() -
   tomorrow.getTimezoneOffset() * 60000
+
 );
 
 document.getElementById("birthday").value =
