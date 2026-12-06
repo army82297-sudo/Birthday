@@ -1,11 +1,10 @@
 
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Happy Birthday</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>寶貝2歲生日快樂</title>
 
 <style>
 * {
@@ -16,9 +15,9 @@ body {
   margin: 0;
   background: #000;
   color: #fff;
-  font-family: Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
   overflow: hidden;
-  height: 100dvh;
+  text-align: center;
 }
 
 canvas {
@@ -29,82 +28,78 @@ canvas {
   pointer-events: none;
 }
 
-#setup {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 85%;
-  max-width: 360px;
-  text-align: center;
-  z-index: 10;
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 2;
+}
+
+h1 {
+  font-size: 28px;
+  letter-spacing: 3px;
+  text-shadow: 0 0 20px white;
 }
 
 input, button {
-  width: 100%;
-  padding: 14px;
-  margin: 8px 0;
-  border-radius: 10px;
-  font-size: 16px;
-}
-
-input {
+  width: 85%;
+  max-width: 320px;
+  padding: 15px;
+  margin: 8px;
+  border: 1px solid #777;
+  border-radius: 12px;
+  font-size: 17px;
   background: #151515;
   color: white;
-  border: 1px solid #555;
-  color-scheme: dark;
 }
 
 button {
   background: white;
   color: black;
-  border: none;
   font-weight: bold;
   cursor: pointer;
 }
 
 #countdown {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 100%;
-  text-align: center;
-  font-size: clamp(35px, 10vw, 120px);
-  font-weight: bold;
+  font-size: clamp(40px, 12vw, 120px);
+  font-weight: 200;
   font-variant-numeric: tabular-nums;
-  text-shadow:
-    0 0 10px white,
-    0 0 25px white,
-    0 0 45px #aaa;
+  text-shadow: 0 0 12px white,
+               0 0 35px white,
+               0 0 65px #aaa;
 }
 
-#birthday {
-  display: none;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 95%;
-  text-align: center;
-  font-size: clamp(40px, 11vw, 110px);
+#message {
+  font-size: clamp(26px, 7vw, 65px);
   font-weight: bold;
-  letter-spacing: 4px;
-  text-shadow:
-    0 0 10px white,
-    0 0 30px white,
-    0 0 60px #aaa;
-  animation: glow 2s infinite alternate;
+  line-height: 1.8;
+  letter-spacing: 2px;
+  text-shadow: 0 0 10px white,
+               0 0 25px #ffb6d9,
+               0 0 50px #ff69b4;
+  animation: appear 3s ease forwards;
 }
 
-@keyframes glow {
+#message span {
+  font-size: 0.85em;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@keyframes appear {
   from {
-    opacity: .8;
-    text-shadow: 0 0 15px white;
+    opacity: 0;
+    transform: scale(0.7);
   }
   to {
     opacity: 1;
-    text-shadow: 0 0 45px white;
+    transform: scale(1);
   }
 }
 </style>
@@ -114,176 +109,343 @@ button {
 
 <canvas id="fireworks"></canvas>
 
-<div id="setup">
-  <h1>生日倒數</h1>
+<div id="setup" class="screen">
 
-  <p>設定生日日期及時間</p>
+  <h1>生日倒數計時</h1>
 
-  <input type="datetime-local" id="birthdayDate">
+  <p>自訂倒數秒數</p>
+
+  <input id="seconds"
+         type="number"
+         value="10"
+         min="1"
+         placeholder="輸入秒數">
+
+  <button onclick="startSeconds()">
+    開始秒數倒數
+  </button>
+
+  <p>或設定生日日期及時間</p>
+
+  <input id="birthday"
+         type="datetime-local">
 
   <button onclick="startBirthday()">
     開始生日倒數
   </button>
 
-  <p>或自訂秒數測試</p>
-
-  <input type="number" id="seconds"
-    value="10" min="1">
-
-  <button onclick="startTest()">
-    開始秒數倒數
-  </button>
 </div>
 
-<div id="countdown"></div>
+<div id="timer" class="screen hidden">
+  <div id="countdown"></div>
+</div>
 
-<div id="birthday">
-  HAPPY<br>BIRTHDAY
+<div id="celebration" class="screen hidden">
+  <div id="message">
+    寶貝2歲生日快樂<br>
+    <span>要永遠開心 ❤️</span>
+  </div>
 </div>
 
 <script>
-const setup = document.getElementById("setup");
-const countdown = document.getElementById("countdown");
-const birthday = document.getElementById("birthday");
 
-let timer;
-let target;
+let audioContext;
+let targetTime;
+let timerInterval;
 let celebrating = false;
 
-function startBirthday() {
-  const value =
-    document.getElementById("birthdayDate").value;
+// 啟用 iPhone 音訊
 
-  if (!value) {
-    alert("請先選擇生日日期及時間");
-    return;
+function unlockAudio() {
+  try {
+    if (!audioContext) {
+      audioContext = new (
+        window.AudioContext ||
+        window.webkitAudioContext
+      )();
+    }
+
+    audioContext.resume().catch(() => {});
+  } catch (e) {
+    console.log("音訊無法啟用");
   }
-
-  target = new Date(value).getTime();
-
-  if (!Number.isFinite(target) || target <= Date.now()) {
-    alert("請選擇未來的日期及時間");
-    return;
-  }
-
-  beginCountdown();
 }
 
-function startTest() {
+// 自訂秒數倒數
+
+function startSeconds() {
   const seconds = Number(
     document.getElementById("seconds").value
   );
 
-  if (!Number.isFinite(seconds) || seconds < 1) {
-    alert("請輸入大於零的秒數");
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    alert("請輸入正確的倒數秒數");
     return;
   }
 
-  target = Date.now() + seconds * 1000;
-  beginCountdown();
+  unlockAudio();
+
+  targetTime = Date.now() + seconds * 1000;
+
+  startCountdown();
 }
 
-function beginCountdown() {
-  clearInterval(timer);
-  setup.style.display = "none";
-  countdown.style.display = "block";
+// 指定生日時間
 
-  timer = setInterval(updateCountdown, 100);
-  updateCountdown();
+function startBirthday() {
+  const value =
+    document.getElementById("birthday").value;
+
+  if (!value) {
+    alert("請選擇生日日期及時間");
+    return;
+  }
+
+  targetTime = new Date(value).getTime();
+
+  if (!Number.isFinite(targetTime) ||
+      targetTime <= Date.now()) {
+    alert("請選擇未來的時間");
+    return;
+  }
+
+  unlockAudio();
+  startCountdown();
 }
 
-function updateCountdown() {
-  const remaining = target - Date.now();
+// 開始倒數
+
+function startCountdown() {
+  clearInterval(timerInterval);
+
+  document.getElementById("setup")
+    .classList.add("hidden");
+
+  document.getElementById("timer")
+    .classList.remove("hidden");
+
+  timerInterval = setInterval(updateTimer, 100);
+
+  updateTimer();
+}
+
+function updateTimer() {
+  const remaining = targetTime - Date.now();
 
   if (remaining <= 0) {
-    clearInterval(timer);
-    countdown.textContent = "00";
-
-    setTimeout(celebrate, 300);
+    clearInterval(timerInterval);
+    celebrate();
     return;
   }
 
   const total = Math.ceil(remaining / 1000);
 
   const days = Math.floor(total / 86400);
-  const hours = Math.floor(total / 3600) % 24;
-  const minutes = Math.floor(total / 60) % 60;
+  const hours = Math.floor(total % 86400 / 3600);
+  const minutes = Math.floor(total % 3600 / 60);
   const seconds = total % 60;
 
   const pad = n => String(n).padStart(2, "0");
 
+  let display;
+
   if (days > 0) {
-    countdown.innerHTML =
-      days + " 天<br>" +
+    display = days + "天 " +
       pad(hours) + ":" +
       pad(minutes) + ":" +
       pad(seconds);
-  } else if (total >= 3600) {
-    countdown.textContent =
-      pad(hours) + ":" +
+  } else if (hours > 0) {
+    display = pad(hours) + ":" +
       pad(minutes) + ":" +
       pad(seconds);
-  } else if (total >= 60) {
-    countdown.textContent =
-      pad(minutes) + ":" + pad(seconds);
+  } else if (minutes > 0) {
+    display = pad(minutes) + ":" +
+      pad(seconds);
   } else {
-    countdown.textContent = pad(seconds);
+    display = pad(seconds);
   }
+
+  document.getElementById("countdown")
+    .textContent = display;
 }
+
+// 生日慶祝畫面
 
 function celebrate() {
   if (celebrating) return;
+
   celebrating = true;
 
-  countdown.style.display = "none";
-  birthday.style.display = "block";
+  document.getElementById("timer")
+    .classList.add("hidden");
 
-  for (let i = 0; i < 5; i++) {
-    setTimeout(launchFirework, i * 150);
-  }
+  document.getElementById("celebration")
+    .classList.remove("hidden");
 
-  setInterval(launchFirework, 450);
-  animate();
+  startFireworks();
+
+  playBirthdaySong();
 }
 
-const canvas = document.getElementById("fireworks");
+// 溫馨鋼琴音色
+
+function pianoNote(midi, time, duration, volume) {
+  if (!audioContext) return;
+
+  const frequency =
+    440 * Math.pow(2, (midi - 69) / 12);
+
+  const harmonics = [1, 2, 3, 4];
+  const levels = [1, 0.25, 0.09, 0.03];
+
+  harmonics.forEach((harmonic, i) => {
+
+    const oscillator =
+      audioContext.createOscillator();
+
+    const gain =
+      audioContext.createGain();
+
+    oscillator.type = "sine";
+
+    oscillator.frequency.value =
+      frequency * harmonic;
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    gain.gain.setValueAtTime(0.0001, time);
+
+    gain.gain.exponentialRampToValueAtTime(
+      volume * levels[i],
+      time + 0.015
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      volume * levels[i] * 0.2,
+      time + duration * 0.65
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      time + duration + 0.8
+    );
+
+    oscillator.start(time);
+    oscillator.stop(time + duration + 0.9);
+
+  });
+}
+
+// 生日快樂歌旋律
+
+function playBirthdaySong() {
+  if (!audioContext) return;
+
+  audioContext.resume().catch(() => {});
+
+  const melody = [
+    [60,0.75],[60,0.25],
+    [62,1],[60,1],[65,1],[64,2],
+
+    [60,0.75],[60,0.25],
+    [62,1],[60,1],[67,1],[65,2],
+
+    [60,0.75],[60,0.25],
+    [72,1],[69,1],[65,1],
+    [64,1],[62,2],
+
+    [70,0.75],[70,0.25],
+    [69,1],[65,1],[67,1],[65,3]
+  ];
+
+  const beat = 0.65;
+
+  let time = audioContext.currentTime + 0.2;
+
+  melody.forEach(([note, length]) => {
+    pianoNote(
+      note,
+      time,
+      length * beat,
+      0.17
+    );
+
+    time += length * beat;
+  });
+
+  // 柔和的鋼琴伴奏
+
+  const chords = [
+    [48,52,55],
+    [43,47,50],
+    [43,47,50],
+    [48,52,55],
+    [48,52,55],
+    [53,57,60],
+    [46,50,53],
+    [48,52,55],
+    [43,47,50],
+    [48,52,55]
+  ];
+
+  let chordTime =
+    audioContext.currentTime + 0.85;
+
+  chords.forEach(chord => {
+    chord.forEach((note, i) => {
+      pianoNote(
+        note,
+        chordTime + i * 0.12,
+        beat * 2.5,
+        0.035
+      );
+    });
+
+    chordTime += beat * 3;
+  });
+}
+
+// 彩色煙火
+
+const canvas =
+  document.getElementById("fireworks");
+
 const ctx = canvas.getContext("2d");
 
-let width;
-let height;
 let particles = [];
 let rockets = [];
 
 function resize() {
-  width = window.innerWidth;
-  height = window.innerHeight;
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
 }
 
 window.addEventListener("resize", resize);
+
 resize();
 
-function launchFirework() {
+function launchRocket() {
+
+  const x = canvas.width *
+    (0.15 + Math.random() * 0.7);
+
   rockets.push({
-    x: Math.random() * width,
-    y: height,
-    targetX: width * (0.1 + Math.random() * 0.8),
-    targetY: height * (0.08 + Math.random() * 0.55),
+    x: x,
+    y: canvas.height,
+    targetY: canvas.height *
+      (0.08 + Math.random() * 0.55),
+    speed: 6 + Math.random() * 5,
     hue: Math.random() * 360
   });
 }
 
 function explode(x, y, hue) {
-  const count = 110;
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < 110; i++) {
+
     const angle = Math.random() * Math.PI * 2;
+
     const speed = 1 + Math.random() * 6;
 
     particles.push({
@@ -292,7 +454,7 @@ function explode(x, y, hue) {
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       hue: hue + Math.random() * 35,
-      life: 1,
+      alpha: 1,
       decay: 0.008 + Math.random() * 0.012,
       size: 1 + Math.random() * 2
     });
@@ -300,72 +462,108 @@ function explode(x, y, hue) {
 }
 
 function animate() {
-  requestAnimationFrame(animate);
 
   ctx.globalCompositeOperation = "source-over";
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = "rgba(0,0,0,0.17)";
+
+  ctx.fillRect(
+    0, 0,
+    canvas.width,
+    canvas.height
+  );
 
   ctx.globalCompositeOperation = "lighter";
 
   for (let i = rockets.length - 1; i >= 0; i--) {
+
     const r = rockets[i];
 
-    const oldX = r.x;
-    const oldY = r.y;
+    r.y -= r.speed;
 
-    r.x += (r.targetX - r.x) * 0.055;
-    r.y += (r.targetY - r.y) * 0.055;
+    ctx.fillStyle =
+      `hsl(${r.hue},100%,75%)`;
 
-    ctx.strokeStyle = "hsl(" + r.hue + ",100%,75%)";
-    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(oldX, oldY);
-    ctx.lineTo(r.x, r.y);
-    ctx.stroke();
+    ctx.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
 
-    if (Math.abs(r.y - r.targetY) < 12) {
+    if (r.y <= r.targetY) {
       explode(r.x, r.y, r.hue);
       rockets.splice(i, 1);
     }
   }
 
   for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
 
-    const oldX = p.x;
-    const oldY = p.y;
+    const p = particles[i];
 
     p.x += p.vx;
     p.y += p.vy;
 
     p.vx *= 0.985;
     p.vy *= 0.985;
-    p.vy += 0.035;
-    p.life -= p.decay;
 
-    if (p.life <= 0) {
+    p.vy += 0.045;
+    p.alpha -= p.decay;
+
+    if (p.alpha <= 0) {
       particles.splice(i, 1);
       continue;
     }
 
-    ctx.strokeStyle =
-      "hsla(" + p.hue + ",100%,65%," + p.life + ")";
-
-    ctx.lineWidth = p.size;
+    ctx.fillStyle =
+      `hsla(${p.hue},100%,65%,${p.alpha})`;
 
     ctx.beginPath();
-    ctx.moveTo(oldX, oldY);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+
+    ctx.arc(
+      p.x,
+      p.y,
+      p.size,
+      0,
+      Math.PI * 2
+    );
+
+    ctx.fill();
   }
+
+  requestAnimationFrame(animate);
 }
 
-document.addEventListener("click", function(e) {
-  if (celebrating) {
-    explode(e.clientX, e.clientY, Math.random() * 360);
+function startFireworks() {
+
+  for (let i = 0; i < 5; i++) {
+    setTimeout(launchRocket, i * 180);
   }
-});
+
+  setInterval(() => {
+    launchRocket();
+
+    if (Math.random() > 0.4) {
+      launchRocket();
+    }
+
+  }, 650);
+
+  animate();
+}
+
+// 預設生日日期為下一個午夜
+
+const tomorrow = new Date();
+
+tomorrow.setDate(tomorrow.getDate() + 1);
+tomorrow.setHours(0, 0, 0, 0);
+
+const localDate = new Date(
+  tomorrow.getTime() -
+  tomorrow.getTimezoneOffset() * 60000
+);
+
+document.getElementById("birthday").value =
+  localDate.toISOString().slice(0, 16);
+
 </script>
 
 </body>
