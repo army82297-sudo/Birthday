@@ -1,1 +1,372 @@
 
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Happy Birthday</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #000;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  overflow: hidden;
+  height: 100dvh;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#setup {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 85%;
+  max-width: 360px;
+  text-align: center;
+  z-index: 10;
+}
+
+input, button {
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+input {
+  background: #151515;
+  color: white;
+  border: 1px solid #555;
+  color-scheme: dark;
+}
+
+button {
+  background: white;
+  color: black;
+  border: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#countdown {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  text-align: center;
+  font-size: clamp(35px, 10vw, 120px);
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 10px white,
+    0 0 25px white,
+    0 0 45px #aaa;
+}
+
+#birthday {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 95%;
+  text-align: center;
+  font-size: clamp(40px, 11vw, 110px);
+  font-weight: bold;
+  letter-spacing: 4px;
+  text-shadow:
+    0 0 10px white,
+    0 0 30px white,
+    0 0 60px #aaa;
+  animation: glow 2s infinite alternate;
+}
+
+@keyframes glow {
+  from {
+    opacity: .8;
+    text-shadow: 0 0 15px white;
+  }
+  to {
+    opacity: 1;
+    text-shadow: 0 0 45px white;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="fireworks"></canvas>
+
+<div id="setup">
+  <h1>生日倒數</h1>
+
+  <p>設定生日日期及時間</p>
+
+  <input type="datetime-local" id="birthdayDate">
+
+  <button onclick="startBirthday()">
+    開始生日倒數
+  </button>
+
+  <p>或自訂秒數測試</p>
+
+  <input type="number" id="seconds"
+    value="10" min="1">
+
+  <button onclick="startTest()">
+    開始秒數倒數
+  </button>
+</div>
+
+<div id="countdown"></div>
+
+<div id="birthday">
+  HAPPY<br>BIRTHDAY
+</div>
+
+<script>
+const setup = document.getElementById("setup");
+const countdown = document.getElementById("countdown");
+const birthday = document.getElementById("birthday");
+
+let timer;
+let target;
+let celebrating = false;
+
+function startBirthday() {
+  const value =
+    document.getElementById("birthdayDate").value;
+
+  if (!value) {
+    alert("請先選擇生日日期及時間");
+    return;
+  }
+
+  target = new Date(value).getTime();
+
+  if (!Number.isFinite(target) || target <= Date.now()) {
+    alert("請選擇未來的日期及時間");
+    return;
+  }
+
+  beginCountdown();
+}
+
+function startTest() {
+  const seconds = Number(
+    document.getElementById("seconds").value
+  );
+
+  if (!Number.isFinite(seconds) || seconds < 1) {
+    alert("請輸入大於零的秒數");
+    return;
+  }
+
+  target = Date.now() + seconds * 1000;
+  beginCountdown();
+}
+
+function beginCountdown() {
+  clearInterval(timer);
+  setup.style.display = "none";
+  countdown.style.display = "block";
+
+  timer = setInterval(updateCountdown, 100);
+  updateCountdown();
+}
+
+function updateCountdown() {
+  const remaining = target - Date.now();
+
+  if (remaining <= 0) {
+    clearInterval(timer);
+    countdown.textContent = "00";
+
+    setTimeout(celebrate, 300);
+    return;
+  }
+
+  const total = Math.ceil(remaining / 1000);
+
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor(total / 3600) % 24;
+  const minutes = Math.floor(total / 60) % 60;
+  const seconds = total % 60;
+
+  const pad = n => String(n).padStart(2, "0");
+
+  if (days > 0) {
+    countdown.innerHTML =
+      days + " 天<br>" +
+      pad(hours) + ":" +
+      pad(minutes) + ":" +
+      pad(seconds);
+  } else if (total >= 3600) {
+    countdown.textContent =
+      pad(hours) + ":" +
+      pad(minutes) + ":" +
+      pad(seconds);
+  } else if (total >= 60) {
+    countdown.textContent =
+      pad(minutes) + ":" + pad(seconds);
+  } else {
+    countdown.textContent = pad(seconds);
+  }
+}
+
+function celebrate() {
+  if (celebrating) return;
+  celebrating = true;
+
+  countdown.style.display = "none";
+  birthday.style.display = "block";
+
+  for (let i = 0; i < 5; i++) {
+    setTimeout(launchFirework, i * 150);
+  }
+
+  setInterval(launchFirework, 450);
+  animate();
+}
+
+const canvas = document.getElementById("fireworks");
+const ctx = canvas.getContext("2d");
+
+let width;
+let height;
+let particles = [];
+let rockets = [];
+
+function resize() {
+  width = window.innerWidth;
+  height = window.innerHeight;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function launchFirework() {
+  rockets.push({
+    x: Math.random() * width,
+    y: height,
+    targetX: width * (0.1 + Math.random() * 0.8),
+    targetY: height * (0.08 + Math.random() * 0.55),
+    hue: Math.random() * 360
+  });
+}
+
+function explode(x, y, hue) {
+  const count = 110;
+
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1 + Math.random() * 6;
+
+    particles.push({
+      x: x,
+      y: y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      hue: hue + Math.random() * 35,
+      life: 1,
+      decay: 0.008 + Math.random() * 0.012,
+      size: 1 + Math.random() * 2
+    });
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "rgba(0,0,0,0.18)";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.globalCompositeOperation = "lighter";
+
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+
+    const oldX = r.x;
+    const oldY = r.y;
+
+    r.x += (r.targetX - r.x) * 0.055;
+    r.y += (r.targetY - r.y) * 0.055;
+
+    ctx.strokeStyle = "hsl(" + r.hue + ",100%,75%)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(oldX, oldY);
+    ctx.lineTo(r.x, r.y);
+    ctx.stroke();
+
+    if (Math.abs(r.y - r.targetY) < 12) {
+      explode(r.x, r.y, r.hue);
+      rockets.splice(i, 1);
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+
+    const oldX = p.x;
+    const oldY = p.y;
+
+    p.x += p.vx;
+    p.y += p.vy;
+
+    p.vx *= 0.985;
+    p.vy *= 0.985;
+    p.vy += 0.035;
+    p.life -= p.decay;
+
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+
+    ctx.strokeStyle =
+      "hsla(" + p.hue + ",100%,65%," + p.life + ")";
+
+    ctx.lineWidth = p.size;
+
+    ctx.beginPath();
+    ctx.moveTo(oldX, oldY);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+}
+
+document.addEventListener("click", function(e) {
+  if (celebrating) {
+    explode(e.clientX, e.clientY, Math.random() * 360);
+  }
+});
+</script>
+
+</body>
+</html>
